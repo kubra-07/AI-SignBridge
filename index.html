@@ -1,13 +1,322 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI SignBridge</title>
-    <meta http-equiv="refresh" content="0; url=frontend/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignBridge live test</title>
+<style>
+:root{
+  --ink:#14213d; --paper:#eef2f6; --panel:#ffffff; --line:#cfd8e3;
+  --accent:#0b7a4b; --accent-ink:#ffffff; --warn:#b42318; --muted:#5b6b82; --track:#dde5ee;
+}
+@media (prefers-color-scheme: dark){
+  :root{--ink:#e6edf7; --paper:#0f1722; --panel:#18222f; --line:#2b3a4d;
+        --accent:#3ddc97; --accent-ink:#06281a; --warn:#ff8a7a; --muted:#93a4bb; --track:#2b3a4d;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink);line-height:1.45}
+header{padding:16px 20px 4px}
+h1{font-size:1.35rem;margin:0 0 2px}
+header p{margin:0;color:var(--muted);font-size:.95rem}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:16px 20px 28px;max-width:1100px;margin:0 auto}
+@media (max-width:820px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.stage{position:relative;background:#0b0f14;border-radius:8px;overflow:hidden;aspect-ratio:4/3}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.stage .empty{position:absolute;inset:0;display:grid;place-items:center;color:#c9d4e2;text-align:center;padding:16px}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{margin:10px 0 0;font-size:.92rem;color:var(--muted);min-height:1.3em}
+.status.err{color:var(--warn)}
+.char{display:flex;align-items:baseline;gap:14px}
+.char .letter{font-size:4.2rem;font-weight:700;line-height:1;min-width:1.2ch}
+.char .conf{color:var(--muted)}
+.bar{height:10px;background:var(--track);border-radius:6px;overflow:hidden;margin:6px 0 12px}
+.bar > i{display:block;height:100%;width:0;background:var(--accent)}
+.label{font-size:.88rem;color:var(--muted);margin:10px 0 2px}
+.sentence{font-size:1.6rem;min-height:2.4rem;border-bottom:2px solid var(--line);padding:4px 0;word-break:break-word}
+.settings{display:grid;gap:10px;margin-top:12px}
+.settings label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.92rem}
+select,input[type=number]{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.wide{grid-column:1 / -1}
+.score{font-size:1.5rem;font-weight:700}
+table{border-collapse:collapse;width:100%;font-size:.85rem;margin-top:8px}
+td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}
+.grid-table{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:4px;margin-top:8px;font-size:.85rem}
+.grid-table div{border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+.good{color:var(--accent);font-weight:600}
+.bad{color:var(--warn);font-weight:600}
+</style>
 </head>
 <body>
-    <p>Opening AI SignBridge...</p>
-    <a href="frontend/">Click here if you are not redirected.</a>
+<header>
+  <h1>SignBridge live test</h1>
+  <p>Show a sign to the camera. The green skeleton follows your hand, and a letter is added when you hold the sign steady.</p>
+</header>
+
+<main>
+  <section class="panel" aria-label="Camera">
+    <div class="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="empty" id="emptyMsg">Camera is off. Press Start camera.</div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="startBtn" disabled>Start camera</button>
+      <button id="stopBtn" disabled>Stop camera</button>
+    </div>
+    <p class="status" id="status" role="status">Loading model…</p>
+  </section>
+
+  <section class="panel" aria-label="Result">
+    <div class="char" aria-live="polite">
+      <div class="letter" id="letter">–</div>
+      <div class="conf" id="confText">No hand</div>
+    </div>
+    <div class="bar" aria-hidden="true"><i id="confBar"></i></div>
+
+    <div class="label">Hold progress (letter is added when full)</div>
+    <div class="bar" aria-hidden="true"><i id="holdBar"></i></div>
+
+    <div class="label">Sentence</div>
+    <div class="sentence" id="sentence"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="spaceBtn">Space</button>
+      <button id="backBtn">Backspace</button>
+      <button id="clearBtn">Clear</button>
+      <button id="speakBtn" class="primary">Speak</button>
+      <button id="addBtn">Add letter now</button>
+    </div>
+
+    <div class="settings">
+      <label><input type="checkbox" id="flipChk"> Flip input left-right (try this if two-handed letters are wrong)</label>
+      <label>Hold time (seconds)
+        <input type="number" id="holdSec" value="1.5" min="0.5" max="4" step="0.1" style="width:5em"></label>
+      <label>Minimum confidence (%)
+        <input type="number" id="minConf" value="70" min="30" max="99" step="1" style="width:5em"></label>
+    </div>
+  </section>
+
+  <section class="panel wide" aria-label="Accuracy test" style="grid-column:1 / -1">
+    <h2 style="font-size:1.05rem;margin:0 0 6px">Accuracy test</h2>
+    <p class="status" style="margin:0 0 8px">Pick the letter you are about to sign, hold the sign in front of the camera for a few seconds, then pick the next letter. Every video frame with a hand is counted.</p>
+    <div class="row">
+      <label>I am signing
+        <select id="targetSel"><option value="">Test off</option></select>
+      </label>
+      <button id="resetTestBtn">Reset counts</button>
+    </div>
+    <p style="margin:10px 0 0">Overall live accuracy: <span class="score" id="overall">–</span>
+      <span class="status" id="overallDetail"></span></p>
+    <div class="grid-table" id="perLetter"></div>
+  </section>
+</main>
+
+<script type="module">
+import {HandLandmarker, FilesetResolver, DrawingUtils}
+  from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
+const statusEl = $('status');
+function setStatus(msg, isErr){ statusEl.textContent = msg; statusEl.className = 'status' + (isErr ? ' err' : ''); }
+
+let net = null, landmarker = null, stream = null, rafId = null, lastVideoTime = -1;
+
+/* ---------- model: plain JavaScript forward pass of the exported MLP ---------- */
+async function loadNet(){
+  const r = await fetch('signbridge_landmarks_weights.json');
+  if (!r.ok) throw new Error('Could not load signbridge_landmarks_weights.json');
+  const j = await r.json();
+  net = {
+    classes: j.classes,
+    layers: j.layers.map(L => ({
+      nIn: L.w.length, nOut: L.b.length,
+      w: Float32Array.from(L.w.flat()), b: Float32Array.from(L.b)
+    }))
+  };
+}
+function predict(x){
+  let h = x;
+  net.layers.forEach((L, li) => {
+    const o = new Float32Array(L.nOut); o.set(L.b);
+    for (let i = 0; i < L.nIn; i++){
+      const xi = h[i]; if (xi === 0) continue;
+      const base = i * L.nOut;
+      for (let j = 0; j < L.nOut; j++) o[j] += xi * L.w[base + j];
+    }
+    if (li < net.layers.length - 1) for (let j = 0; j < L.nOut; j++) if (o[j] < 0) o[j] = 0;
+    h = o;
+  });
+  let m = -Infinity; for (const v of h) if (v > m) m = v;
+  let s = 0; const p = new Float32Array(h.length);
+  for (let i = 0; i < h.length; i++){ p[i] = Math.exp(h[i] - m); s += p[i]; }
+  for (let i = 0; i < p.length; i++) p[i] /= s;
+  return p;
+}
+
+/* ---------- features: same steps as the Colab extraction ---------- */
+function features(hands, flip){
+  let hs = hands.map(h => h.map(p => ({x: flip ? 1 - p.x : p.x, y: p.y, z: p.z})));
+  hs.sort((a, b) => a[0].x - b[0].x);          // leftmost wrist first
+  hs = hs.slice(0, 2);
+  let minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+  for (const h of hs) for (const p of h){
+    minx = Math.min(minx, p.x); maxx = Math.max(maxx, p.x);
+    miny = Math.min(miny, p.y); maxy = Math.max(maxy, p.y);
+  }
+  const cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
+  const scale = Math.max(maxx - minx, maxy - miny, 1e-6);
+  const out = new Float32Array(126);            // 2 hands x 21 points x 3; unused slot stays 0
+  hs.forEach((h, hi) => h.forEach((p, pi) => {
+    const k = hi * 63 + pi * 3;
+    out[k] = (p.x - cx) / scale; out[k + 1] = (p.y - cy) / scale; out[k + 2] = p.z / scale;
+  }));
+  return out;
+}
+
+/* ---------- sentence ---------- */
+let sentence = '';
+function renderSentence(){ $('sentence').textContent = sentence; }
+function addLetter(L){ sentence += L; renderSentence(); }
+$('spaceBtn').onclick = () => { sentence += ' '; renderSentence(); };
+$('backBtn').onclick  = () => { sentence = sentence.slice(0, -1); renderSentence(); };
+$('clearBtn').onclick = () => { sentence = ''; renderSentence(); };
+$('speakBtn').onclick = () => {
+  if (!sentence.trim()){ setStatus('Nothing to speak yet. Add some letters first.', true); return; }
+  if (!('speechSynthesis' in window)){ setStatus('This browser does not support speech.', true); return; }
+  const u = new SpeechSynthesisUtterance(sentence.toLowerCase());
+  const v = speechSynthesis.getVoices().find(v => v.lang === 'en-IN');
+  if (v) u.voice = v;
+  u.lang = 'en-IN';
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+};
+
+/* ---------- live state ---------- */
+const recent = [];                 // last probability vectors, for smoothing
+let shown = null;                  // letter currently shown
+let holdLetter = null, holdStart = 0, locked = false;
+
+function resetNoHand(){
+  recent.length = 0; shown = null; holdLetter = null; locked = false;
+  $('letter').textContent = '–'; $('confText').textContent = 'No hand';
+  $('confBar').style.width = '0%'; $('holdBar').style.width = '0%';
+}
+
+function handleResult(res){
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  const hands = res.landmarks || [];
+  if (hands.length === 0){ noHandFrame(); resetNoHand(); return; }
+
+  const du = new DrawingUtils(ctx);
+  for (const lm of hands){
+    du.drawConnectors(lm, HandLandmarker.HAND_CONNECTIONS, {color: '#00ff00', lineWidth: 4});
+    du.drawLandmarks(lm, {color: '#ff3b30', radius: 3});
+  }
+
+  const p = predict(features(hands, $('flipChk').checked));
+  recent.push(p); if (recent.length > 6) recent.shift();
+  const avg = new Float32Array(p.length);
+  for (const v of recent) for (let i = 0; i < avg.length; i++) avg[i] += v[i] / recent.length;
+  let best = 0; for (let i = 1; i < avg.length; i++) if (avg[i] > avg[best]) best = i;
+  const letter = net.classes[best], conf = avg[best];
+  shown = letter;
+
+  $('letter').textContent = letter;
+  $('confText').textContent = Math.round(conf * 100) + '% sure';
+  $('confBar').style.width = Math.round(conf * 100) + '%';
+  countFrame(letter);
+
+  const minC = Number($('minConf').value) / 100, holdMs = Number($('holdSec').value) * 1000;
+  const now = performance.now();
+  if (conf < minC){ holdStart = now; $('holdBar').style.width = '0%'; return; }
+  if (letter !== holdLetter){ holdLetter = letter; holdStart = now; locked = false; }
+  if (locked){ $('holdBar').style.width = '100%'; return; }
+  const prog = Math.min(1, (now - holdStart) / holdMs);
+  $('holdBar').style.width = Math.round(prog * 100) + '%';
+  if (prog >= 1){ addLetter(letter); locked = true; }
+}
+$('addBtn').onclick = () => { if (shown) addLetter(shown); else setStatus('No letter to add. Show a hand first.', true); };
+
+/* ---------- accuracy test ---------- */
+const letters = Array.from({length: 26}, (_, i) => String.fromCharCode(65 + i));
+const sel = $('targetSel');
+letters.forEach(L => { const o = document.createElement('option'); o.value = L; o.textContent = L; sel.appendChild(o); });
+let counts = {}, noHand = 0;
+function resetCounts(){ counts = {}; letters.forEach(L => counts[L] = {ok: 0, total: 0}); noHand = 0; renderScores(); }
+function countFrame(pred){
+  const t = sel.value; if (!t) return;
+  counts[t].total++; if (pred === t) counts[t].ok++;
+}
+function noHandFrame(){ if (sel.value) noHand++; }
+function renderScores(){
+  let ok = 0, total = 0;
+  letters.forEach(L => { ok += counts[L].ok; total += counts[L].total; });
+  $('overall').textContent = total ? (100 * ok / total).toFixed(1) + '%' : '–';
+  $('overallDetail').textContent = total ? ` (${ok} of ${total} frames correct; ${noHand} frames with no hand)` : '';
+  $('perLetter').innerHTML = letters.map(L => {
+    const c = counts[L];
+    if (!c.total) return `<div>${L}: –</div>`;
+    const pct = 100 * c.ok / c.total;
+    return `<div>${L}: <span class="${pct >= 80 ? 'good' : 'bad'}">${pct.toFixed(0)}%</span> (${c.total})</div>`;
+  }).join('');
+}
+$('resetTestBtn').onclick = resetCounts;
+resetCounts(); setInterval(renderScores, 500);
+
+/* ---------- camera loop ---------- */
+function loop(){
+  if (video.readyState >= 2 && video.currentTime !== lastVideoTime){
+    lastVideoTime = video.currentTime;
+    if (canvas.width !== video.videoWidth){ canvas.width = video.videoWidth; canvas.height = video.videoHeight; }
+    handleResult(landmarker.detectForVideo(video, performance.now()));
+  }
+  rafId = requestAnimationFrame(loop);
+}
+$('startBtn').onclick = async () => {
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({video: {width: 640, height: 480}, audio: false});
+  }catch(e){
+    const name = e && e.name;
+    setStatus(name === 'NotAllowedError' ? 'Camera permission was denied. Allow the camera in the browser address bar and try again.'
+           : name === 'NotFoundError' ? 'No camera found on this device.'
+           : 'Could not start the camera: ' + (e.message || name), true);
+    return;
+  }
+  video.srcObject = stream; await video.play();
+  $('emptyMsg').hidden = true; $('startBtn').disabled = true; $('stopBtn').disabled = false;
+  setStatus('Camera on. Show your hand.');
+  lastVideoTime = -1; loop();
+};
+$('stopBtn').onclick = () => {
+  cancelAnimationFrame(rafId);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  video.srcObject = null; ctx.clearRect(0, 0, canvas.width, canvas.height);
+  $('emptyMsg').hidden = false; $('startBtn').disabled = false; $('stopBtn').disabled = true;
+  resetNoHand(); setStatus('Camera stopped.');
+};
+
+/* ---------- start-up ---------- */
+(async () => {
+  try{
+    await loadNet();
+    setStatus('Loading hand tracker…');
+    const fileset = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    landmarker = await HandLandmarker.createFromOptions(fileset, {
+      baseOptions: {modelAssetPath: 'hand_landmarker.task'},
+      runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.3
+    });
+    $('startBtn').disabled = false;
+    setStatus('Ready. Press Start camera.');
+  }catch(e){
+    setStatus('Start-up failed: ' + e.message + '. Open this page at http://localhost:8000 (not by double-clicking the file), and keep signbridge_landmarks_weights.json and hand_landmarker.task in the same folder as index.html.', true);
+  }
+})();
+</script>
 </body>
 </html>

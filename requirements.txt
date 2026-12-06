@@ -1,0 +1,12 @@
+# AI SignBridge - landmark model
+# Only needed for the OPTIONAL Python route (predict_landmarks.py, e.g. inside Flask).
+# The browser demo (index.html) needs no Python packages at all.
+#
+# Versions are NOT pinned on purpose: the Colab notebook installed the latest mediapipe with
+# `pip install mediapipe` and never recorded the version. The imports used by
+# predict_landmarks.py were checked against mediapipe 0.10.33 (hand detection itself was not run).
+# Before the final demo, pin whatever you actually tested with:
+#   pip freeze | grep -i -E "mediapipe|opencv|numpy"
+numpy
+mediapipe
+opencv-python-headless
