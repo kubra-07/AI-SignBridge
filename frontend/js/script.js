@@ -4,6 +4,7 @@ const camera = document.getElementById("camera");
 const captureCanvas = document.getElementById("captureCanvas");
 
 const startCamera = document.getElementById("startCamera");
+const stopCamera = document.getElementById("stopCamera");
 const captureImage = document.getElementById("captureImage");
 const predictButton = document.getElementById("predictButton");
 const addLetter = document.getElementById("addLetter");
@@ -135,3 +136,14 @@ speakWord.addEventListener("click", () => {
 // Disable Add Letter until a real prediction is received
 addLetter.disabled = true;
 captureImage.disabled = true;
+// Stop webcam
+stopCamera.addEventListener("click", () => {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    camera.srcObject = null;
+    camera.style.display = "none";
+    captureImage.disabled = true;
+});
