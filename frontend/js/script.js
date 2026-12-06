@@ -48,6 +48,7 @@ startCamera.addEventListener("click", async () => {
         });
 
         camera.srcObject = cameraStream;
+        await camera.play();
         camera.style.display = "block";
         captureImage.disabled = false;
 
