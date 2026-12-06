@@ -1,0 +1,59 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI SignBridge</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <header>
+        <h1>AI SignBridge</h1>
+        <p>Indian Sign Language Alphabet Recognition</p>
+    </header>
+
+    <main>
+        <section>
+            <h2>Sign Recognition</h2>
+
+            <label for="imageInput">Upload a sign image</label>
+            <input type="file" id="imageInput" accept="image/*">
+
+            <h3>Camera</h3>
+            <video id="camera" autoplay playsinline></video>
+            <canvas id="captureCanvas" hidden></canvas>
+
+            <button id="startCamera">Start Camera</button>
+            <button id="captureImage">Capture Image</button>
+
+            <div id="preview"></div>
+
+            <button id="predictButton">Recognise Sign</button>
+
+            <div id="predictionResult">
+                <p>Prediction: <span id="prediction">--</span></p>
+                <p>Confidence: <span id="confidence">--</span></p>
+            </div>
+
+            <button id="addLetter">Add Letter</button>
+        </section>
+
+        <section>
+            <h2>Word Builder</h2>
+            <p id="builtWord"></p>
+            <button id="backspace">Backspace</button>
+            <button id="clearWord">Clear</button>
+            <button id="speakWord">Speak Word</button>
+        </section>
+
+        <section>
+            <h2>Sign Dictionary</h2>
+            <div id="dictionary"></div>
+        </section>
+    </main>
+
+    <script src="js/script.js"></script>
+</body>
+</html>
