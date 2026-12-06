@@ -215,3 +215,28 @@ stopCamera.addEventListener("click", () => {
     camera.style.display = "none";
     captureImage.disabled = true;
 });
+
+
+// Sign Dictionary - Display A to Z
+const dictionary = document.getElementById("dictionary");
+
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+alphabet.forEach((letter) => {
+    const card = document.createElement("div");
+    card.className = "dictionary-card";
+
+    const heading = document.createElement("h3");
+    heading.textContent = letter;
+
+    const image = document.createElement("img");
+    image.src = `assets/dictionary/sign_images/${letter}.jpg`;
+    image.alt = `Indian Sign Language sign for letter ${letter}`;
+    image.loading = "lazy";
+
+    card.appendChild(heading);
+    card.appendChild(image);
+
+    dictionary.appendChild(card);
+});
+
