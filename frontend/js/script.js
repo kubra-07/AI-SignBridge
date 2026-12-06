@@ -58,21 +58,41 @@ startCamera.addEventListener("click", async () => {
 });
 
 // Capture one image
-captureImage.addEventListener("click", () => {
-    if (!cameraStream) return;
+captureImage.addEventListener("click", async () => {
+    if (!cameraStream) {
+        alert("Please start the camera first.");
+        return;
+    }
+
+    if (camera.readyState < 2 || !camera.videoWidth) {
+        alert("Camera is not ready yet. Please wait a moment.");
+        return;
+    }
 
     captureCanvas.width = camera.videoWidth;
     captureCanvas.height = camera.videoHeight;
 
     const context = captureCanvas.getContext("2d");
-    context.drawImage(camera, 0, 0);
+
+    context.drawImage(
+        camera,
+        0,
+        0,
+        captureCanvas.width,
+        captureCanvas.height
+    );
 
     captureCanvas.toBlob((blob) => {
-        if (!blob) return;
+        if (!blob) {
+            alert("Unable to capture image. Please try again.");
+            return;
+        }
 
-        selectedImage = new File([blob], "camera-capture.jpg", {
-            type: "image/jpeg"
-        });
+        selectedImage = new File(
+            [blob],
+            "camera-capture.jpg",
+            { type: "image/jpeg" }
+        );
 
         currentPrediction = null;
         addLetter.disabled = true;
@@ -80,7 +100,7 @@ captureImage.addEventListener("click", () => {
         preview.src = URL.createObjectURL(blob);
         preview.style.display = "block";
 
-        prediction.textContent = "Image captured. Prediction will be available when the AI backend is connected.";
+        prediction.textContent = "Image captured successfully!";
         confidence.textContent = "";
     }, "image/jpeg");
 });
