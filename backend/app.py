@@ -1,7 +1,9 @@
 from flask import Flask, jsonify, request
 from PIL import Image, UnidentifiedImageError
+from flask_cors import CORS
 
 app = Flask(__name__)
+CORS(app)
 
 # Limit each request to 5 MB for this demo.
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
