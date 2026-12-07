@@ -106,16 +106,63 @@ captureImage.addEventListener("click", async () => {
 });
 
 // Prediction placeholder until backend is connected
-predictButton.addEventListener("click", () => {
+
+const API_BASE_URL = "https://ai-signbridge.onrender.com";
+
+predictButton.addEventListener("click", async () => {
     if (!selectedImage) {
         alert("Please upload or capture an image first.");
         return;
     }
 
-    prediction.textContent = "AI prediction is not connected yet. Waiting for backend integration.";
+    predictButton.disabled = true;
+    prediction.textContent = "Sending image to backend...";
     confidence.textContent = "";
+    currentPrediction = null;
     addLetter.disabled = true;
+
+    try {
+        const formData = new FormData();
+        formData.append("image", selectedImage);
+
+        const response = await fetch(`${API_BASE_URL}/api/predict`, {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || "Prediction failed.");
+        }
+
+        if (result.mock === true) {
+            prediction.textContent =
+                "Backend connected successfully! MOCK prediction: " +
+                result.prediction +
+                ". Real AI model is not connected yet.";
+
+            confidence.textContent = "";
+            currentPrediction = null;
+            addLetter.disabled = true;
+        } else {
+            prediction.textContent = result.prediction;
+            confidence.textContent =
+                `Confidence: ${(result.confidence * 100).toFixed(1)}%`;
+
+            currentPrediction = result.prediction;
+            addLetter.disabled = false;
+        }
+
+    } catch (error) {
+        prediction.textContent =
+            "Backend connection failed: " + error.message;
+        confidence.textContent = "";
+    } finally {
+        predictButton.disabled = false;
+    }
 });
+
 
 // Add predicted letter to word
 addLetter.addEventListener("click", () => {
@@ -168,3 +215,28 @@ stopCamera.addEventListener("click", () => {
     camera.style.display = "none";
     captureImage.disabled = true;
 });
+
+
+// Sign Dictionary - Display A to Z
+const dictionary = document.getElementById("dictionary");
+
+const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+alphabet.forEach((letter) => {
+    const card = document.createElement("div");
+    card.className = "dictionary-card";
+
+    const heading = document.createElement("h3");
+    heading.textContent = letter;
+
+    const image = document.createElement("img");
+    image.src = `assets/dictionary/sign_images/${letter}.jpg`;
+    image.alt = `Indian Sign Language sign for letter ${letter}`;
+    image.loading = "lazy";
+
+    card.appendChild(heading);
+    card.appendChild(image);
+
+    dictionary.appendChild(card);
+});
+
