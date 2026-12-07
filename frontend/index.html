@@ -1,60 +1,214 @@
-
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI SignBridge</title>
+    <meta name="theme-color" content="#0b0c0a">
+    <meta name="description" content="AI SignBridge — real-time Indian Sign Language alphabet recognition. Sign, build words, and speak them aloud.">
+    <title>AI SignBridge — Indian Sign Language Recognition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;600;800&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="glow glow-a" aria-hidden="true"></div>
+    <div class="glow glow-b" aria-hidden="true"></div>
+    <div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
 
-    <header>
-        <h1>AI SignBridge</h1>
-        <p>Indian Sign Language Alphabet Recognition</p>
+    <header class="nav" id="nav">
+        <a class="brand" href="#top" aria-label="AI SignBridge home">
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22c4-9 8-9 13 0s9 9 13 0"/><path d="M3 14c4-9 8-9 13 0s9 9 13 0" opacity=".45"/></svg>
+            </span>
+            <span class="brand-name">SignBridge<em>AI</em></span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+            <a href="#recognise">Recognise</a>
+            <a href="#builder">Word builder</a>
+            <a href="#dictionary">Dictionary</a>
+        </nav>
+        <div class="nav-status" id="apiStatus" title="Backend status">
+            <span class="dot"></span><span id="apiStatusText">Connecting…</span>
+        </div>
     </header>
 
-    <main>
-        <section>
-            <h2>Sign Recognition</h2>
+    <main id="top">
+        <!-- HERO -->
+        <section class="hero">
+            <p class="eyebrow reveal"><span class="pill">ISL · A–Z</span> Indian Sign Language, understood.</p>
+            <h1 class="hero-title reveal">
+                <span class="line">Hands speak.</span>
+                <span class="line"><em>We</em> translate.</span>
+            </h1>
+            <p class="hero-sub reveal">Show a sign to your camera or drop in a photo. AI SignBridge reads the letter, builds your word, and says it out loud.</p>
+            <div class="hero-cta reveal">
+                <a href="#recognise" class="btn btn-primary">Start recognising
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+                </a>
+                <a href="#dictionary" class="btn btn-ghost">Browse the alphabet</a>
+            </div>
+            <ul class="hero-stats reveal">
+                <li><strong>26</strong><span>letters supported</span></li>
+                <li><strong>2</strong><span>input modes</span></li>
+                <li><strong>Live</strong><span>voice output</span></li>
+            </ul>
+            <div class="marquee" aria-hidden="true">
+                <div class="marquee-track" id="marqueeTrack"></div>
+            </div>
+        </section>
 
-            <label for="imageInput">Upload a sign image</label>
-            <input type="file" id="imageInput" accept="image/*">
-
-            <h3>Camera</h3>
-            <video id="camera" autoplay playsinline></video>
-            <canvas id="captureCanvas" hidden></canvas>
-
-            <button id="startCamera">Start Camera</button>
-            <button id="stopCamera">Stop Camera</button>
-            <button id="captureImage">Capture Image</button>
-
-            <img id="preview" alt="Selected sign image">
-
-            <button id="predictButton">Recognise Sign</button>
-
-            <div id="predictionResult">
-                <p>Prediction: <span id="prediction">--</span></p>
-                <p>Confidence: <span id="confidence">--</span></p>
+        <!-- RECOGNISE -->
+        <section class="panel-section" id="recognise">
+            <div class="section-head reveal">
+                <span class="idx">01</span>
+                <h2>Sign Recognition</h2>
+                <p>Choose how to feed the model — live camera or an uploaded image.</p>
             </div>
 
-            <button id="addLetter">Add Letter</button>
+            <div class="studio reveal">
+                <div class="stage">
+                    <div class="stage-top">
+                        <div class="tabs" role="tablist" aria-label="Input mode">
+                            <button class="tab is-active" role="tab" id="tabCamera" aria-selected="true" data-tab="camera">Camera</button>
+                            <button class="tab" role="tab" id="tabUpload" aria-selected="false" data-tab="upload">Upload</button>
+                        </div>
+                        <span class="rec" id="recBadge" hidden><i></i>LIVE</span>
+                    </div>
+
+                    <div class="viewport" id="viewport">
+                        <video id="camera" autoplay playsinline muted></video>
+                        <canvas id="landmarkCanvas"></canvas>
+                        <canvas id="captureCanvas" hidden></canvas>
+                        <img id="preview" alt="">
+
+                        <div class="placeholder" id="placeholder">
+                            <div class="ph-icon">
+                                <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h14l3 5h6a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V16a3 3 0 0 1 3-3h6z"/><circle cx="24" cy="26" r="8"/></svg>
+                            </div>
+                            <p>Camera is off</p>
+                            <small>Start the camera or upload an image to begin</small>
+                        </div>
+
+                        <div class="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                        <div class="scanline" id="scanline" aria-hidden="true"></div>
+                    </div>
+
+                    <div class="dropzone" id="dropzone" hidden>
+                        <label for="imageInput" class="drop-label">
+                            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                            <span><b>Upload a sign image</b><br><small>Click to browse or drag &amp; drop · JPG, PNG, WEBP</small></span>
+                        </label>
+                        <input type="file" id="imageInput" accept="image/*">
+                    </div>
+
+                    <div class="controls" id="cameraControls">
+                        <button id="startCamera" class="btn btn-primary btn-sm">Start camera</button>
+                        <button id="captureImage" class="btn btn-soft btn-sm" disabled>Capture</button>
+                        <button id="autoCaptureToggle" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">Auto Capture: OFF</button>
+                        <button id="stopCamera" class="btn btn-ghost btn-sm">Stop</button>
+                    </div>
+                </div>
+
+                <aside class="readout">
+                    <div class="readout-card" id="predictionResult">
+                        <span class="label">Prediction</span>
+                        <div class="letter idle" id="letterBig" aria-live="polite">?</div>
+                        <p class="status-text" id="prediction">Waiting for an image</p>
+
+                        <div class="conf">
+                            <div class="conf-head"><span class="label">Confidence</span><span class="conf-num mono" id="confidence">--</span></div>
+                            <div class="bar"><div class="bar-fill" id="confBar"></div></div>
+                        </div>
+
+                        <div class="readout-actions">
+                            <button id="predictButton" class="btn btn-primary btn-block">
+                                <span class="btn-label">Recognise sign</span>
+                                <span class="spinner" aria-hidden="true"></span>
+                            </button>
+                            <button id="addLetter" class="btn btn-soft btn-block" disabled>Add letter to word <kbd>Enter</kbd></button>
+                        </div>
+                    </div>
+
+                    <div class="tips">
+                        <h4>For best results</h4>
+                        <ul>
+                            <li>Plain, well-lit background</li>
+                            <li>Keep your whole hand in frame</li>
+                            <li>Hold the sign steady, then capture</li>
+                        </ul>
+                    </div>
+                </aside>
+            </div>
         </section>
 
-        <section>
-            <h2>Word Builder</h2>
-            <p id="builtWord"></p>
-            <button id="backspace">Backspace</button>
-            <button id="clearWord">Clear</button>
-            <button id="speakWord">Speak Word</button>
+        <!-- BUILDER -->
+        <section class="panel-section" id="builder">
+            <div class="section-head reveal">
+                <span class="idx">02</span>
+                <h2>Word Builder</h2>
+                <p>Letters you add appear here. Edit, then let SignBridge speak it.</p>
+            </div>
+
+            <div class="builder reveal">
+                <div class="word-display" id="wordDisplay">
+                    <p id="builtWord" class="built-word" aria-live="polite"></p>
+                    <span class="word-empty" id="wordEmpty">Your word will appear here…</span>
+                    <span class="caret" aria-hidden="true"></span>
+                </div>
+                <div class="builder-actions">
+                    <button id="backspace" class="btn btn-ghost">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-5 6M12 9l5 6"/></svg>
+                        Backspace
+                    </button>
+                    <button id="clearWord" class="btn btn-ghost">Clear</button>
+                    <button id="speakWord" class="btn btn-primary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+                        Speak word
+                    </button>
+                </div>
+            </div>
         </section>
 
-        <section>
-            <h2>Sign Dictionary</h2>
-            <div id="dictionary"></div>
+        <!-- DICTIONARY -->
+        <section class="panel-section" id="dictionary">
+            <div class="section-head reveal">
+                <span class="idx">03</span>
+                <h2>Sign Dictionary</h2>
+                <p>The full Indian Sign Language alphabet. Tap a card to enlarge it.</p>
+            </div>
+            <div class="dict-tools reveal">
+                <input type="search" id="dictSearch" placeholder="Jump to a letter (A–Z)…" maxlength="1" autocomplete="off" aria-label="Search letter">
+                <span class="mono dict-count" id="dictCount">26 / 26</span>
+            </div>
+            <div id="dictGrid" class="dict-grid"></div>
         </section>
     </main>
 
+    <footer class="footer">
+        <div>
+            <strong>AI SignBridge</strong>
+            <span>Indian Sign Language alphabet recognition.</span>
+        </div>
+        <a href="#top" class="to-top">Back to top â†‘</a>
+    </footer>
+
+    <!-- Lightbox -->
+    <div class="lightbox" id="lightbox" hidden>
+        <button class="lb-close" id="lbClose" aria-label="Close">&times;</button>
+        <figure>
+            <img id="lbImg" alt="">
+            <figcaption id="lbCap"></figcaption>
+        </figure>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
     <script src="js/script.js"></script>
+    <script type="module" src="js/landmarks.js"></script>
 </body>
 </html>
+
+
+
